@@ -1,0 +1,21 @@
+name: check-exchange-metrics
+description: >
+  Find out how your brand is doing with exchanges. You want to see
+  metrics or analytics about exchange volume, rates, or trends.
+start_url: /home
+
+success_criteria:
+  navigation_target: analytics or dashboard page with exchange data
+  interaction_targets:
+    - exchange-related metrics, charts, or data tables
+  completion_signal: >
+    The user can see exchange-related data (volume, rate, trends)
+    displayed on screen.
+
+difficulty: moderate
+
+codebase_references:
+  route_file: TBD
+  components:
+    - TBD
+  api_endpoint: TBD

@@ -1,0 +1,24 @@
+name: create-abandoned-cart-automation
+description: "Create a new abandoned cart automation in the marketing section"
+start_url: "https://app.getredo.com/stores/69a9f7adebc106f0adb7baec/home/overview"
+
+success_criteria:
+  navigation_target: "/stores/:storeId/marketing/automations"
+  interaction_targets:
+    - "Add button on AutomationsTable"
+    - "Name text input in AutomationCreationDrawer"
+    - "Select trigger button → Recover category → Cart abandonment trigger"
+    - "Use trigger button in trigger selector modal"
+    - "Continue button in creation drawer"
+  completion_signal: "Navigation to /automations/:automationId (the automation builder page) after successful creation"
+
+difficulty: easy
+
+codebase_references:
+  route_file: "redo/merchant/app/src/app/navigation/routing/marketing-routes.tsx"
+  components:
+    - "redo/merchant/marketing/app/src/automations/automations-page.tsx"
+    - "redo/merchant/marketing/app/src/automations/automation-creation-drawer.tsx"
+    - "redo/merchant/app/src/marketing/automations/marketing-automation-builder.tsx"
+  api_endpoint: "createAdvancedFlow RPC (redo/merchant/server/src/rpc/handler/advanced-flows/create-advanced-flow.ts)"
+  nav_entry: "redo/merchant/app/src/app/navigation/side-navigation/marketing/automations.tsx"

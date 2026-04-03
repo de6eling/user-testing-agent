@@ -1,0 +1,17 @@
+name: methodical-ops-manager
+backstory: >
+  I manage operations for a mid-market DTC brand doing about $5M/year.
+  I use spreadsheets and dashboards daily. I'm comfortable with software
+  but I don't have a technical background. I like to understand what I'm
+  doing before I commit to any changes.
+
+traits:
+  search_vs_browse: mixed
+  reading_depth: reads
+  exploration_strategy: breadth-first
+  scent_threshold: low
+  cognitive_effort: high
+  error_recovery: backtracks
+  persistence: high
+
+patience_budget: 35

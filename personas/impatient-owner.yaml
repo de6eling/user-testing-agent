@@ -1,0 +1,17 @@
+name: impatient-owner
+backstory: >
+  I run a small DTC apparel brand. I do everything myself — marketing,
+  fulfillment, customer service. I don't have time to learn complicated
+  software. If something isn't obvious in the first few clicks, I'm
+  going to Google it or call support.
+
+traits:
+  search_vs_browse: browse-first
+  reading_depth: glances
+  exploration_strategy: depth-first
+  scent_threshold: high
+  cognitive_effort: low
+  error_recovery: abandons
+  persistence: low
+
+patience_budget: 15

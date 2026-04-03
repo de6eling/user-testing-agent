@@ -1,0 +1,22 @@
+name: update-tracking-bg
+description: >
+  Update the background image or color on your order tracking page.
+  You want to customize how the tracking page looks for your customers.
+start_url: /home
+
+success_criteria:
+  navigation_target: /tracking/customize
+  interaction_targets:
+    - background color picker or image uploader
+    - save or publish button
+  completion_signal: >
+    The UI shows a confirmation that the tracking page settings were saved,
+    or the preview updates to reflect the new background.
+
+difficulty: moderate
+
+codebase_references:
+  route_file: TBD
+  components:
+    - TBD
+  api_endpoint: TBD
