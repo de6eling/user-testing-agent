@@ -24,41 +24,13 @@ DOES THIS EVER BLOCK ANYTHING:
 
 import base64
 import json
-import os
 import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-
-def classify_action(tool_name: str, tool_input: dict) -> str:
-    """Derive a human-readable action type from the tool name."""
-    name = tool_name.lower()
-    if "navigate" in name:
-        return "navigate"
-    if "computer" in name:
-        action = tool_input.get("action", "")
-        if action in ("click", "left_click", "right_click", "double_click"):
-            return "click"
-        if action in ("type", "key"):
-            return "type"
-        if action == "scroll":
-            return "scroll"
-        if action == "screenshot":
-            return "screenshot"
-        return action or "computer"
-    if "form_input" in name:
-        return "type"
-    if "find" in name:
-        return "find"
-    if "read_page" in name or "get_page_text" in name:
-        return "read_page"
-    if "javascript" in name:
-        return "javascript"
-    if "tabs" in name:
-        return "tab"
-    return "other"
+from common import classify_action, PATIENCE_COSTS, load_active_run
 
 
 def extract_reasoning(tool_input: dict) -> str:
@@ -78,23 +50,6 @@ def summarize_response(tool_response) -> str:
     else:
         s = str(tool_response)
     return s[:2000] + ("..." if len(s) > 2000 else "")
-
-
-def load_active_run() -> tuple:
-    """Read run_id and db_path from the .active_run state file.
-    Returns (run_id, db_path) or (None, None) if no active run."""
-    project_dir = os.environ.get("CLAUDE_PROJECT_DIR", "")
-    if not project_dir:
-        return None, None
-    active_run_file = Path(project_dir) / "runs" / ".active_run"
-    if not active_run_file.exists():
-        return None, None
-    try:
-        with open(active_run_file) as f:
-            data = json.load(f)
-        return data.get("run_id"), data.get("db_path")
-    except (json.JSONDecodeError, OSError):
-        return None, None
 
 
 def main():
@@ -138,12 +93,6 @@ def main():
     row = cursor.fetchone()
     patience_remaining = row[0] if row else None
 
-    # Deterministic cost table — must stay in sync with patience-check.py
-    PATIENCE_COSTS = {
-        "click": 1, "navigate": 1, "type": 1,
-        "scroll": 0, "screenshot": 0, "read_page": 0,
-        "tab": 0, "find": 0, "zoom": 0, "hover": 0, "wait": 0, "other": 0,
-    }
     patience_cost = PATIENCE_COSTS.get(action_type, 0)
 
     if patience_remaining is not None:

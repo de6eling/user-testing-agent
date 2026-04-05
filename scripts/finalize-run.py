@@ -25,21 +25,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-
-def load_active_run() -> tuple:
-    """Read run_id and db_path from the .active_run state file."""
-    project_dir = os.environ.get("CLAUDE_PROJECT_DIR", "")
-    if not project_dir:
-        return None, None
-    active_run_file = Path(project_dir) / "runs" / ".active_run"
-    if not active_run_file.exists():
-        return None, None
-    try:
-        with open(active_run_file) as f:
-            data = json.load(f)
-        return data.get("run_id"), data.get("db_path")
-    except (json.JSONDecodeError, OSError):
-        return None, None
+from common import load_active_run
 
 
 def parse_transcript_reasoning(transcript_path: str, started_at: str) -> list:

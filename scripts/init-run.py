@@ -21,7 +21,6 @@ OUTPUT:
 
 import argparse
 import json
-import os
 import sqlite3
 import sys
 import uuid
@@ -29,50 +28,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-def load_yaml_simple(filepath: str) -> dict:
-    """Minimal YAML-like parser for our simple persona/task files.
-    Handles key: value pairs and nested structures with indentation."""
-    result = {}
-    current_key = None
-    current_dict = None
-
+def extract_patience_budget(filepath: str, default: int = 20) -> int:
+    """Extract patience_budget from a persona YAML file."""
     with open(filepath) as f:
         for line in f:
             stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
-
-            if ":" in stripped:
-                key, _, value = stripped.partition(":")
-                key = key.strip()
-                value = value.strip()
-
-                if value:
-                    # Try to parse as number
-                    try:
-                        value = int(value)
-                    except ValueError:
-                        try:
-                            value = float(value)
-                        except ValueError:
-                            # Remove quotes if present
-                            if (value.startswith('"') and value.endswith('"')) or \
-                               (value.startswith("'") and value.endswith("'")):
-                                value = value[1:-1]
-
-                    if current_dict is not None and line.startswith("  "):
-                        current_dict[key] = value
-                    else:
-                        result[key] = value
-                        current_key = key
-                        current_dict = None
-                else:
-                    # Start of a nested dict
-                    result[key] = {}
-                    current_key = key
-                    current_dict = result[key]
-
-    return result
+            if stripped.startswith("patience_budget:"):
+                try:
+                    return int(stripped.split(":", 1)[1].strip())
+                except ValueError:
+                    return default
+    return default
 
 
 def main():
@@ -92,8 +58,7 @@ def main():
         print(f"Error: Persona file not found: {persona_path}", file=sys.stderr)
         sys.exit(1)
 
-    persona = load_yaml_simple(str(persona_path))
-    patience_budget = persona.get("patience_budget", 20)
+    patience_budget = extract_patience_budget(str(persona_path))
 
     # Load task
     task_path = tasks_dir / f"{args.task}.yaml"

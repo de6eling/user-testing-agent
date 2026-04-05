@@ -35,77 +35,11 @@ DOES THIS EVER BLOCK ANYTHING:
 """
 
 import json
-import os
 import sqlite3
 import sys
 from pathlib import Path
 
-# Deterministic cost per action type.
-# These map to the action_type values produced by log-action.py's classify_action().
-PATIENCE_COSTS = {
-    "click": 1,
-    "navigate": 1,
-    "type": 1,
-    "scroll": 0,
-    "screenshot": 0,
-    "read_page": 0,
-    "tab": 0,
-    "find": 0,
-    "zoom": 0,
-    "hover": 0,
-    "wait": 0,
-    "other": 0,
-}
-
-
-def classify_action(tool_name: str, tool_input: dict) -> str:
-    """Derive a human-readable action type from the tool name.
-    Must stay in sync with log-action.py's classify_action()."""
-    name = tool_name.lower()
-    if "navigate" in name:
-        return "navigate"
-    if "computer" in name:
-        action = tool_input.get("action", "")
-        if action in ("left_click", "right_click", "double_click", "triple_click"):
-            return "click"
-        if action in ("type", "key"):
-            return "type"
-        if action == "scroll":
-            return "scroll"
-        if action == "screenshot":
-            return "screenshot"
-        if action == "zoom":
-            return "zoom"
-        if action == "hover":
-            return "hover"
-        if action == "wait":
-            return "wait"
-        return action or "other"
-    if "form_input" in name:
-        return "type"
-    if "find" in name:
-        return "find"
-    if "read_page" in name or "get_page_text" in name:
-        return "read_page"
-    if "tabs" in name:
-        return "tab"
-    return "other"
-
-
-def load_active_run() -> tuple:
-    """Read run_id and db_path from the .active_run state file."""
-    project_dir = os.environ.get("CLAUDE_PROJECT_DIR", "")
-    if not project_dir:
-        return None, None
-    active_run_file = Path(project_dir) / "runs" / ".active_run"
-    if not active_run_file.exists():
-        return None, None
-    try:
-        with open(active_run_file) as f:
-            data = json.load(f)
-        return data.get("run_id"), data.get("db_path")
-    except (json.JSONDecodeError, OSError):
-        return None, None
+from common import classify_action, PATIENCE_COSTS, load_active_run
 
 
 def main():
