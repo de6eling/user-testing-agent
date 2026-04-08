@@ -1,0 +1,16 @@
+name: impatient-new-user
+backstory: >
+  I just signed up for this app and I'm trying it out for the first time.
+  I don't have time to read instructions — if something isn't obvious in
+  a few clicks, I'll get frustrated and look for an alternative.
+
+traits:
+  search_vs_browse: browse-first
+  reading_depth: glances
+  exploration_strategy: depth-first
+  scent_threshold: high
+  cognitive_effort: low
+  error_recovery: abandons
+  persistence: low
+
+patience_budget: 15

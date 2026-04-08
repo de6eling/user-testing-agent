@@ -18,9 +18,9 @@ proceeding. Never ask multiple questions in one message.
 Ask the user:
 
 > "Who is this persona? Give me a brief description — their role, company size,
-> tech comfort level. For example: 'Solo Shopify merchant, not technical, runs
-> a small apparel brand' or 'Ops manager at a mid-market DTC brand, uses
-> spreadsheets daily.'"
+> tech comfort level. For example: 'Small business owner, not technical, just
+> wants things to work' or 'Operations manager, uses software daily but isn't
+> a developer.'"
 
 From their response, draft a `name` (kebab-case identifier like `impatient-owner`)
 and a `backstory` paragraph (2-3 sentences, first person).

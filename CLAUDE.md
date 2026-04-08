@@ -20,8 +20,8 @@ attempt tasks and produce detailed usability reports.
 ## Configuration
 
 `ux-agent.config.yaml` contains:
-- `target_repo`: path to the local Redo repo (used by `/create-task` for route exploration)
-- `base_urls`: production and staging URLs
+- `base_urls`: production and staging URLs for the target application
+- `target_repo` (optional): path to the app's source code (used by `/create-task` for route exploration)
 
 ## Running a Test
 

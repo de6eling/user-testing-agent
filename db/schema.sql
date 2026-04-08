@@ -26,7 +26,6 @@ CREATE TABLE IF NOT EXISTS actions (
     reasoning TEXT,                 -- the agent's reasoning for this action
     tool_input TEXT,                -- JSON of the full tool input
     tool_response_summary TEXT,     -- truncated response
-    screenshot_path TEXT,           -- relative path to screenshot file
     patience_cost INTEGER DEFAULT 0,
     patience_remaining INTEGER,
     FOREIGN KEY (run_id) REFERENCES run_meta(run_id)
@@ -39,7 +38,6 @@ CREATE TABLE IF NOT EXISTS findings (
     finding_type TEXT NOT NULL,     -- confusion / jargon / missing-affordance / misleading-ui / dead-end
     severity TEXT NOT NULL,         -- critical / warning / suggestion
     description TEXT NOT NULL,
-    screenshot_path TEXT,
     FOREIGN KEY (run_id) REFERENCES run_meta(run_id)
 );
 

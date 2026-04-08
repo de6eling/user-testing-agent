@@ -1,7 +1,6 @@
-# Path to the local Redo repository for route/component exploration
-target_repo: ~/redo
+# User Testing Agent Configuration
 
-# Base URLs for the target application
 base_urls:
-  production: https://app.redo.com
-  staging: https://staging.redo.com
+  production: https://x.com
+
+default_env: production

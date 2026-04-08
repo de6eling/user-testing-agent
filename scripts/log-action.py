@@ -22,9 +22,7 @@ DOES THIS EVER BLOCK ANYTHING:
   No. Always exits 0. Logging should never interrupt the test.
 """
 
-import base64
 import json
-import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -98,53 +96,12 @@ def main():
     if patience_remaining is not None:
         patience_remaining = max(0, patience_remaining - patience_cost)
 
-    # Extract and save screenshot if present in tool response
-    screenshot_path = None
-    run_dir = db_path.parent
-    screenshots_dir = run_dir / "screenshots"
-    screenshot_file = f"step_{step_number:04d}.png"
-
-    saved = False
-    try:
-        resp = tool_response
-        if isinstance(resp, str):
-            # Look for base64 image data in the response string
-            match = re.search(r"data:image/png;base64,([A-Za-z0-9+/=]+)", resp)
-            if match:
-                img_data = base64.b64decode(match.group(1))
-                (screenshots_dir / screenshot_file).write_bytes(img_data)
-                saved = True
-            elif resp.startswith("iVBOR") or resp.startswith("/9j/"):
-                # Raw base64 without data URI prefix
-                img_data = base64.b64decode(resp)
-                (screenshots_dir / screenshot_file).write_bytes(img_data)
-                saved = True
-        elif isinstance(resp, dict):
-            # Check common keys for image data
-            for key in ("screenshot", "image", "data", "base64"):
-                val = resp.get(key, "")
-                if isinstance(val, str) and len(val) > 100:
-                    clean = re.sub(r"^data:image/\w+;base64,", "", val)
-                    try:
-                        img_data = base64.b64decode(clean)
-                        if img_data[:4] == b"\x89PNG" or img_data[:2] == b"\xff\xd8":
-                            (screenshots_dir / screenshot_file).write_bytes(img_data)
-                            saved = True
-                            break
-                    except Exception:
-                        continue
-    except Exception:
-        pass
-
-    if saved:
-        screenshot_path = f"screenshots/{screenshot_file}"
-
     cursor.execute(
         """INSERT INTO actions
            (run_id, step_number, timestamp, tool_name, action_type, target_element,
-            reasoning, tool_input, tool_response_summary, screenshot_path,
+            reasoning, tool_input, tool_response_summary,
             patience_cost, patience_remaining)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             run_id,
             step_number,
@@ -155,7 +112,6 @@ def main():
             reasoning,
             json.dumps(tool_input)[:5000],
             summarize_response(tool_response),
-            screenshot_path,
             patience_cost,
             patience_remaining,
         ),

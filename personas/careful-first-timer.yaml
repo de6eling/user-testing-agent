@@ -1,0 +1,16 @@
+name: careful-first-timer
+backstory: >
+  I'm evaluating this app for my team. I want to understand what it can
+  do before I commit. I'll read the labels, explore the menus, and try
+  different approaches if the first one doesn't work.
+
+traits:
+  search_vs_browse: mixed
+  reading_depth: reads
+  exploration_strategy: breadth-first
+  scent_threshold: low
+  cognitive_effort: high
+  error_recovery: backtracks
+  persistence: high
+
+patience_budget: 35

@@ -16,20 +16,13 @@ Follow these instructions to execute a usability test.
 Walk the user through three prompts, one at a time. List the available files
 with numbered options so the user can just type a number.
 
-**Prompt 1 — Persona:** List the YAML files in `personas/` (without extension).
-```
-Which persona?
-1. impatient-owner
-2. methodical-ops-manager
-```
-Wait for the user to reply (a number or a name), then proceed.
+**Prompt 1 — Persona:** Run `ls personas/*.yaml` to get available personas.
+Present them as a numbered list (without the `.yaml` extension) and ask the
+user to pick one. Wait for the user to reply (a number or a name), then proceed.
 
-**Prompt 2 — Task:** List the YAML files in `tasks/` (without extension).
-```
-Which task?
-1. check-exchange-metrics
-2. update-tracking-bg
-```
+**Prompt 2 — Task:** Run `ls tasks/*.yaml` to get available tasks.
+Present them as a numbered list (without the `.yaml` extension) and ask the
+user to pick one.
 Wait for the user to reply, then proceed.
 
 **Prompt 3 — Start URL:** Show the `start_url` from the chosen task file as
@@ -102,6 +95,25 @@ decreases.
 ## Step 5: Execute the Task
 
 Navigate to the start URL and begin working toward the task objective.
+
+### Blank Screen Recovery
+
+Sometimes a screenshot will come back completely blank or white, especially
+after scrolling past video content. This is a Chrome rendering timing issue —
+the page is NOT actually blank.
+
+**If you get a blank/white screenshot:**
+1. Wait 1-2 seconds
+2. Take another screenshot
+3. If still blank, try a small scroll (up or down) and screenshot again
+4. Do NOT conclude the page is broken or empty based on a blank screenshot
+5. Do NOT count these retry screenshots against the patience budget (they
+   already cost 0, but also do not log them as frustration or findings)
+
+Never log a blank screenshot as a usability finding — it is a tool artifact,
+not a real UX issue.
+
+### Action Loop
 
 Before EVERY action:
 1. Describe what you see on screen (what's visible, what stands out)

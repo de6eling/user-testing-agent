@@ -70,7 +70,6 @@ def main():
     run_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:8]
     run_dir = project_dir / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "screenshots").mkdir(exist_ok=True)
 
     db_path = run_dir / "run.db"
 
@@ -111,7 +110,6 @@ def main():
     print(f"Run initialized successfully.")
     print(f"  Run ID: {run_id}")
     print(f"  Database: {db_path}")
-    print(f"  Screenshots: {run_dir}/screenshots/")
 
 
 if __name__ == "__main__":

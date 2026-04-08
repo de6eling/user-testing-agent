@@ -1,0 +1,16 @@
+# User Testing Agent Configuration
+#
+# Copy this to ux-agent.config.yaml and fill in your values.
+# Or run /setup in Claude Code to configure interactively.
+
+# Base URLs for the application you're testing
+base_urls:
+  production: https://your-app.example.com
+  # staging: https://staging.your-app.example.com
+
+# Which environment to use by default when running tests
+default_env: production
+
+# (Optional) Path to your app's source code for route/component exploration.
+# Used by /create-task to auto-discover success criteria.
+# target_repo: ~/my-app

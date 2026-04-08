@@ -32,12 +32,18 @@ and a `description` (the task as the user would understand it).
 
 Ask:
 > "Where should the user start? Give me a URL path or describe the page.
-> For example: '/home', '/dashboard', or 'the main dashboard after login'"
+> For example: '/home', '/dashboard', or 'the main dashboard after login'
+>
+> (Remember: the agent doesn't handle login. The user will already be
+> logged in when the test starts.)"
 
 ## Phase 3: Explore the Codebase for Success Criteria
 
-Read `ux-agent.config.yaml` to get the `target_repo` path. Then use an
-Explore agent to search the target codebase for:
+Read `ux-agent.config.yaml` to check if `target_repo` is set. If it is NOT
+set (or is commented out), skip the codebase exploration and go straight to
+Phase 4 — ask the user to describe success criteria manually instead.
+
+If `target_repo` IS set, use an Explore agent to search the target codebase for:
 
 1. **Routes**: Find the route definitions that correspond to the feature
    the task is about. Look for route files, page components, or URL patterns.

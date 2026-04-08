@@ -1,0 +1,23 @@
+name: create-easter-email-campaign
+description: "Create a new email marketing campaign for Easter. You do not need to send it."
+start_url: "https://app.getredo.com/stores/69a9f7adebc106f0adb7baec/home/overview"
+
+success_criteria:
+  navigation_target: "/stores/:storeId/marketing/email-sms/campaigns"
+  interaction_targets:
+    - "CampaignCreationDrawer - name the campaign and select Email channel"
+    - "EditCampaignGroups - select at least one audience group"
+    - "EditCampaignTemplate - design the email content"
+  completion_signal: "User reaches the preview step (PreviewCampaign) with campaign content designed"
+
+difficulty: hard
+
+codebase_references:
+  route_file: "redo/merchant/app/src/marketing/route.tsx"
+  components:
+    - "redo/merchant/marketing/app/src/campaigns/campaign-creation-drawer.tsx"
+    - "redo/merchant/marketing/app/src/campaigns/campaigns-page.tsx"
+    - "redo/merchant/marketing/app/src/campaigns/edit/groups.tsx"
+    - "redo/merchant/marketing/app/src/campaigns/edit/template.tsx"
+    - "redo/merchant/marketing/app/src/campaigns/edit/preview.tsx"
+  api_endpoint: "createCampaign RPC (redo/merchant/marketing/rpc/src/schema/campaigns/create-campaign.ts)"

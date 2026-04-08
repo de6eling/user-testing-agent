@@ -1,0 +1,328 @@
+#!/usr/bin/env bash
+#
+# ux-test — CLI for the User Testing Agent
+#
+# Usage:
+#   ux-test run --persona <name> --task <name> [--url <url>] [--base-url <url>]
+#   ux-test list personas
+#   ux-test list tasks
+#   ux-test help
+#
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+PERSONAS_DIR="$PROJECT_DIR/personas"
+TASKS_DIR="$PROJECT_DIR/tasks"
+CONFIG_FILE="$PROJECT_DIR/ux-agent.config.yaml"
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+
+log() {
+  echo "[ux-test $(date '+%H:%M:%S')] $*" >&2
+}
+
+log_step() {
+  echo "  → $*" >&2
+}
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+NATIVE_HOST_CONFIG="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json"
+
+# Read a value from ux-agent.config.yaml using simple grep/sed parsing
+# Usage: config_value "key" — supports top-level and one-level nested keys like "base_urls.production"
+config_value() {
+  local key="$1"
+  if [[ "$key" == *.* ]]; then
+    # Nested key: "base_urls.production" → find "production:" under "base_urls:"
+    local parent="${key%%.*}"
+    local child="${key#*.}"
+    # Find the line after the parent key that matches the child
+    sed -n "/^${parent}:/,/^[^ ]/p" "$CONFIG_FILE" | grep -E "^  ${child}:" | sed "s/^  ${child}:[[:space:]]*//" | sed 's/[[:space:]]*$//'
+  else
+    grep -E "^${key}:" "$CONFIG_FILE" | sed "s/^${key}:[[:space:]]*//" | sed 's/[[:space:]]*$//'
+  fi
+}
+
+# Resolve the default base URL from config
+resolve_default_base_url() {
+  local env
+  env=$(config_value "default_env")
+  if [[ -z "$env" ]]; then
+    env="production"
+  fi
+  config_value "base_urls.${env}"
+}
+
+preflight_chrome() {
+  local warnings=0
+
+  # 1. Is Chrome running?
+  if ! pgrep -x "Google Chrome" > /dev/null 2>&1; then
+    echo "  [WARN] Chrome is not running. Please open Chrome first." >&2
+    warnings=$((warnings + 1))
+  fi
+
+  # 2. Does the native messaging host config exist?
+  if [[ ! -f "$NATIVE_HOST_CONFIG" ]]; then
+    echo "  [WARN] Chrome native messaging host not found." >&2
+    echo "         Run 'claude --chrome' once to set it up." >&2
+    warnings=$((warnings + 1))
+    return $warnings
+  fi
+
+  # 3. Does the native host binary exist?
+  local host_path
+  host_path=$(python3 -c "import json; print(json.load(open('$NATIVE_HOST_CONFIG'))['path'])" 2>/dev/null)
+  if [[ -z "$host_path" || ! -x "$host_path" ]]; then
+    echo "  [WARN] Native messaging host binary missing or not executable: $host_path" >&2
+    warnings=$((warnings + 1))
+    return $warnings
+  fi
+
+  # 4. If the host is a shell script, check that the node path inside it is valid
+  if file "$host_path" 2>/dev/null | grep -q "shell script"; then
+    local node_path
+    node_path=$(grep -oE '"/[^"]+/node"' "$host_path" | tr -d '"' | head -1)
+    if [[ -n "$node_path" && ! -x "$node_path" ]]; then
+      echo "  [WARN] Node binary in native host is stale: $node_path" >&2
+      echo "         This often happens after a homebrew upgrade." >&2
+      echo "         Fix: run 'claude --chrome' to regenerate the native host." >&2
+      warnings=$((warnings + 1))
+    fi
+  fi
+
+  # 5. Check the Chrome extension is installed (look for extension dir)
+  local ext_id
+  ext_id=$(python3 -c "import json; origins=json.load(open('$NATIVE_HOST_CONFIG'))['allowed_origins']; print(origins[0].split('//')[1].rstrip('/'))" 2>/dev/null)
+  if [[ -n "$ext_id" ]]; then
+    local found_ext=false
+    local chrome_dir="$HOME/Library/Application Support/Google/Chrome"
+    while IFS= read -r -d '' profile_dir; do
+      if [[ -d "$profile_dir/Extensions/$ext_id" ]]; then
+        found_ext=true
+        break
+      fi
+    done < <(find "$chrome_dir" -maxdepth 1 \( -name "Default" -o -name "Profile *" \) -print0 2>/dev/null)
+    if [[ "$found_ext" == "false" ]]; then
+      echo "  [WARN] Chrome extension ($ext_id) not found in any Chrome profile." >&2
+      echo "         Install the Claude Code Chrome extension." >&2
+      warnings=$((warnings + 1))
+    fi
+  fi
+
+  if [[ $warnings -eq 0 ]]; then
+    echo "  [OK] Chrome pre-flight checks passed." >&2
+  fi
+
+  return $warnings
+}
+
+usage() {
+  cat <<EOF
+Usage: ux-test <command> [options]
+
+Commands:
+  run     Run a usability test
+  list    List available personas or tasks
+  help    Show this help message
+
+Run options:
+  --persona <name>    Persona name (required, without .yaml extension)
+  --task <name>       Task name (required, without .yaml extension)
+  --url <url>         Start URL (defaults to the task file's start_url)
+  --base-url <url>    Base URL to prepend to relative start URLs
+                      (e.g. https://app.example.com)
+
+Examples:
+  ux-test run --persona impatient-new-user --task my-task
+  ux-test run --persona impatient-new-user --task my-task --base-url https://app.example.com
+  ux-test run --persona careful-first-timer --task my-task --url https://app.example.com/dashboard
+  ux-test list personas
+  ux-test list tasks
+EOF
+}
+
+die() {
+  echo "Error: $1" >&2
+  exit 1
+}
+
+# ---------------------------------------------------------------------------
+# list command
+# ---------------------------------------------------------------------------
+
+cmd_list() {
+  local what="${1:-}"
+  case "$what" in
+    personas)
+      echo "Available personas:"
+      for f in "$PERSONAS_DIR"/*.yaml; do
+        [ -f "$f" ] || continue
+        echo "  $(basename "$f" .yaml)"
+      done
+      ;;
+    tasks)
+      echo "Available tasks:"
+      for f in "$TASKS_DIR"/*.yaml; do
+        [ -f "$f" ] || continue
+        echo "  $(basename "$f" .yaml)"
+      done
+      ;;
+    *)
+      die "list requires 'personas' or 'tasks'. Usage: ux-test list personas"
+      ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+# run command
+# ---------------------------------------------------------------------------
+
+cmd_run() {
+  local persona="" task="" url="" base_url=""
+
+  # Parse flags
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --persona)
+        persona="${2:-}"
+        [[ -z "$persona" ]] && die "--persona requires a value"
+        shift 2
+        ;;
+      --task)
+        task="${2:-}"
+        [[ -z "$task" ]] && die "--task requires a value"
+        shift 2
+        ;;
+      --url)
+        url="${2:-}"
+        [[ -z "$url" ]] && die "--url requires a value"
+        shift 2
+        ;;
+      --base-url)
+        base_url="${2:-}"
+        [[ -z "$base_url" ]] && die "--base-url requires a value"
+        shift 2
+        ;;
+      *)
+        die "Unknown option: $1"
+        ;;
+    esac
+  done
+
+  # Validate required flags
+  [[ -z "$persona" ]] && die "--persona is required. Run 'ux-test list personas' to see options."
+  [[ -z "$task" ]] && die "--task is required. Run 'ux-test list tasks' to see options."
+
+  log "Validating inputs..."
+
+  # Validate files exist
+  local persona_file="$PERSONAS_DIR/${persona}.yaml"
+  local task_file="$TASKS_DIR/${task}.yaml"
+
+  [[ -f "$persona_file" ]] || die "Persona file not found: $persona_file"
+  log_step "Persona file: $persona_file"
+
+  [[ -f "$task_file" ]] || die "Task file not found: $task_file"
+  log_step "Task file:    $task_file"
+
+  # Extract start_url from task file if --url not provided
+  if [[ -z "$url" ]]; then
+    url=$(grep -E '^start_url:' "$task_file" | sed 's/^start_url:[[:space:]]*//' | sed 's/[[:space:]]*$//')
+    [[ -z "$url" ]] && die "No start_url found in $task_file and --url was not provided"
+    log_step "start_url from task file: $url"
+  else
+    log_step "start_url from --url flag: $url"
+  fi
+
+  # Resolve base URL: use --base-url if provided, otherwise read from config
+  if [[ -z "$base_url" && "$url" == /* ]]; then
+    if [[ -f "$CONFIG_FILE" ]]; then
+      base_url=$(resolve_default_base_url)
+      if [[ -n "$base_url" ]]; then
+        log_step "Base URL from config ($(config_value 'default_env')): $base_url"
+      else
+        log_step "WARNING: No base URL found in config — URL will remain relative"
+      fi
+    else
+      log_step "WARNING: Config file not found at $CONFIG_FILE — URL will remain relative"
+    fi
+  elif [[ -n "$base_url" ]]; then
+    log_step "Base URL from --base-url flag: $base_url"
+  fi
+
+  # Prepend base URL to relative URLs
+  if [[ -n "$base_url" && "$url" == /* ]]; then
+    base_url="${base_url%/}"
+    url="${base_url}${url}"
+    log_step "Resolved URL: $url"
+  fi
+
+  # Warn if URL is still relative
+  if [[ "$url" == /* ]]; then
+    echo "" >&2
+    echo "  [WARN] URL is still relative: $url" >&2
+    echo "         Provide --base-url or set base_urls in ux-agent.config.yaml" >&2
+    echo "" >&2
+  fi
+
+  # Pre-flight checks
+  log "Running Chrome pre-flight checks..."
+  preflight_chrome
+  local preflight_status=$?
+
+  if [[ $preflight_status -gt 0 ]]; then
+    echo "" >&2
+    read -rp "There were $preflight_status warning(s). Continue anyway? [y/N] " confirm
+    if [[ "$confirm" != [yY] ]]; then
+      echo "Aborted." >&2
+      exit 1
+    fi
+    echo "" >&2
+  fi
+
+  log "Starting usability test..."
+  echo ""
+  echo "  Persona: $persona"
+  echo "  Task:    $task"
+  echo "  URL:     $url"
+  echo ""
+
+  # Build ux-test run command
+  local cmd_args=("--persona" "$persona" "--task" "$task" "--url" "$url")
+
+  log "Launching ux-agent..."
+  echo ""
+
+  exec python3 -m ux_agent.cli run "${cmd_args[@]}"
+}
+
+# ---------------------------------------------------------------------------
+# Main dispatch
+# ---------------------------------------------------------------------------
+
+command="${1:-help}"
+shift || true
+
+case "$command" in
+  run)
+    cmd_run "$@"
+    ;;
+  list)
+    cmd_list "$@"
+    ;;
+  help|--help|-h)
+    usage
+    ;;
+  *)
+    die "Unknown command: $command. Run 'ux-test help' for usage."
+    ;;
+esac
