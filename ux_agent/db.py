@@ -10,7 +10,11 @@ from .config import RUNS_DIR, SCHEMA_PATH
 
 
 class RunDB:
-    """Manages a single test run's SQLite database."""
+    """Manages a single test run's SQLite database.
+
+    Uses a shared connection with WAL mode for better concurrent access
+    and batches writes within transactions.
+    """
 
     def __init__(self, run_id: str, db_path: Path, run_dir: Path,
                  patience_budget: int):
@@ -21,6 +25,7 @@ class RunDB:
         self.patience_budget = patience_budget
         self.patience_remaining = patience_budget
         self._step_number = 0
+        self._conn: sqlite3.Connection | None = None
 
     @classmethod
     def create(cls, persona_name: str, task_name: str, start_url: str,
@@ -33,6 +38,7 @@ class RunDB:
         db_path = run_dir / "run.db"
 
         conn = sqlite3.connect(str(db_path))
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA_PATH.read_text())
         conn.execute(
             """INSERT INTO run_meta
@@ -48,8 +54,19 @@ class RunDB:
 
         return cls(run_id, db_path, run_dir, patience_budget)
 
-    def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(str(self.db_path))
+    @property
+    def conn(self) -> sqlite3.Connection:
+        """Lazy-initialize and reuse a single connection."""
+        if self._conn is None:
+            self._conn = sqlite3.connect(str(self.db_path))
+            self._conn.execute("PRAGMA journal_mode=WAL")
+        return self._conn
+
+    def close(self):
+        """Close the shared connection."""
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
 
     @property
     def step_number(self) -> int:
@@ -57,21 +74,28 @@ class RunDB:
 
     def log_action(self, action_type: str, tool_name: str = "",
                    reasoning: str = "", tool_input: dict | None = None,
-                   screenshot_path: str | None = None) -> int:
-        """Log an action and return the new step number."""
+                   screenshot_path: str | None = None,
+                   patience_costs: dict | None = None) -> int:
+        """Log an action and return the new step number.
+
+        Args:
+            patience_costs: Optional override for patience cost mapping.
+                           If None, uses the default costs.
+        """
         self._step_number += 1
 
-        PATIENCE_COSTS = {
+        default_costs = {
             "click": 1, "navigate": 1, "type": 1, "input_text": 1,
             "scroll": 0, "screenshot": 0, "read_page": 0,
             "tab": 0, "find": 0, "search_page": 0, "send_keys": 0,
             "extract": 0, "done": 0, "log_finding": 0, "other": 0,
         }
-        cost = PATIENCE_COSTS.get(action_type, 0)
+        costs = patience_costs if patience_costs is not None else default_costs
+        cost = costs.get(action_type, 0)
         self.patience_remaining = max(0, self.patience_remaining - cost)
 
-        conn = self._connect()
-        conn.execute(
+        c = self.conn
+        c.execute(
             """INSERT INTO actions
                (run_id, step_number, timestamp, tool_name, action_type,
                 target_element, reasoning, tool_input, tool_response_summary,
@@ -83,7 +107,7 @@ class RunDB:
              json.dumps(tool_input or {})[:5000], "",
              screenshot_path, cost, self.patience_remaining),
         )
-        conn.execute(
+        c.execute(
             """UPDATE run_meta
                SET total_steps = ?,
                    total_clicks = total_clicks + ?,
@@ -93,49 +117,45 @@ class RunDB:
              1 if action_type == "click" else 0,
              self.patience_remaining, self.run_id),
         )
-        conn.commit()
-        conn.close()
+        c.commit()
         return self._step_number
 
     def log_finding(self, finding_type: str, severity: str,
                     description: str, step: int | None = None):
-        conn = self._connect()
-        conn.execute(
+        c = self.conn
+        c.execute(
             """INSERT INTO findings
                (run_id, step_number, finding_type, severity, description)
                VALUES (?, ?, ?, ?, ?)""",
             (self.run_id, step or self._step_number,
              finding_type, severity, description),
         )
-        conn.commit()
-        conn.close()
+        c.commit()
 
     def finalize(self) -> dict:
         """Finalize the run and return report data."""
-        conn = self._connect()
-        conn.row_factory = sqlite3.Row
+        c = self.conn
+        c.row_factory = sqlite3.Row
 
-        conn.execute(
+        c.execute(
             "UPDATE run_meta SET finished_at = ? WHERE run_id = ?",
             (datetime.now(timezone.utc).isoformat(), self.run_id),
         )
-        conn.commit()
+        c.commit()
 
-        meta = dict(conn.execute(
+        meta = dict(c.execute(
             "SELECT * FROM run_meta WHERE run_id = ?", (self.run_id,)
         ).fetchone())
 
-        actions = [dict(r) for r in conn.execute(
+        actions = [dict(r) for r in c.execute(
             "SELECT * FROM actions WHERE run_id = ? ORDER BY step_number",
             (self.run_id,)
         ).fetchall()]
 
-        findings = [dict(r) for r in conn.execute(
+        findings = [dict(r) for r in c.execute(
             "SELECT * FROM findings WHERE run_id = ? ORDER BY step_number",
             (self.run_id,)
         ).fetchall()]
-
-        conn.close()
 
         budget = meta.get("patience_budget", 0)
         remaining = meta.get("patience_remaining", 0)

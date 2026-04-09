@@ -42,10 +42,19 @@ def classify_action(action_name: str) -> str:
 
 
 class RunHooks:
-    """Wires browser-use Agent callbacks to our RunDB for logging and patience."""
+    """Wires browser-use Agent callbacks to our RunDB for logging and patience.
 
-    def __init__(self, run_db: RunDB):
+    Args:
+        run_db: The RunDB instance for this test run.
+        patience_costs: Optional per-persona patience cost overrides.
+                       Keys are action types, values are integer costs.
+                       Example: {"click": 2, "navigate": 2} for an impatient user
+                       who burns patience faster on actions.
+    """
+
+    def __init__(self, run_db: RunDB, patience_costs: dict | None = None):
         self.db = run_db
+        self.patience_costs = patience_costs
 
     async def on_step_end(self, agent: Agent):
         """Called after each agent step. Logs actions to SQLite."""
@@ -92,6 +101,7 @@ class RunHooks:
                     reasoning=reasoning[:2000],
                     tool_input=params if isinstance(params, dict) else {},
                     screenshot_path=screenshot_path,
+                    patience_costs=self.patience_costs,
                 )
 
     async def should_stop(self) -> bool:
