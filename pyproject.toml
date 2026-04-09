@@ -12,6 +12,7 @@ dependencies = [
 openai = ["openai>=1.0"]
 google = ["google-genai>=1.0"]
 ollama = ["ollama>=0.4"]
+test = ["pytest>=7.0", "ruff>=0.4"]
 
 [project.scripts]
 ux-test = "ux_agent.cli:main"

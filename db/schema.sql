@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS actions (
     reasoning TEXT,                 -- the agent's reasoning for this action
     tool_input TEXT,                -- JSON of the full tool input
     tool_response_summary TEXT,     -- truncated response
+    screenshot_path TEXT,            -- relative path to step screenshot
     patience_cost INTEGER DEFAULT 0,
     patience_remaining INTEGER,
     FOREIGN KEY (run_id) REFERENCES run_meta(run_id)
